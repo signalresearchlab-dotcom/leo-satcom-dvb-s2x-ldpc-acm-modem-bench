@@ -145,31 +145,37 @@ def simulate_leo_dvbs2x_pass(
              + 1j * rng.normal(0.0, math.sqrt(noise_var / 2.0), n_syms))
     rx_syms = tx_syms * np.exp(1j * phase_imp) + noise
 
-    # Head + Tail 32-symbol Unique Word (UW) coherent de-chirp & Kay frequency-rate estimator
+    # Head + Tail 32-symbol Unique Word (UW) direct 2D coherent de-chirp acquisition
     uw_head = np.arange(0, 32)
     uw_tail = np.arange(n_syms - 32, n_syms)
     uw_all = np.concatenate([uw_head, uw_tail])
-    d_head = rx_syms[uw_head] * np.conj(tx_syms[uw_head])
-    d_tail = rx_syms[uw_tail] * np.conj(tx_syms[uw_tail])
+    d_uw = rx_syms[uw_all] * np.conj(tx_syms[uw_all])
+    t_uw = t[uw_all]
 
-    # Coherent Kay lag-1 frequency estimate on head UW and tail UW
-    f_head = float(np.angle(np.sum(d_head[1:] * np.conj(d_head[:-1])))) * (fs / (2.0 * math.pi))
-    f_tail = float(np.angle(np.sum(d_tail[1:] * np.conj(d_tail[:-1])))) * (fs / (2.0 * math.pi))
-    dt_span = float(t[uw_tail[16]] - t[uw_head[16]])
-    est_rate = (f_tail - f_head) / dt_span
-    est_cfo = f_head - est_rate * float(t[uw_head[16]])
-
-    # Fine 2D coherent energy refinement around (est_cfo, est_rate) using all 64 UW symbols
+    # Coarse 2D coherent grid over LEO Doppler & Doppler-rate uncertainty
+    cfo_grid = np.linspace(15_000.0, 45_000.0, 121)
+    rate_grid = np.linspace(-12_000.0, 4_000.0, 33)
     best_score = -1.0
-    best_cfo, best_rate = est_cfo, est_rate
-    for df in np.linspace(-400.0, 400.0, 41):
-        for dr in np.linspace(-1500.0, 1500.0, 31):
-            c_try, r_try = est_cfo + float(df), est_rate + float(dr)
-            ph_try = 2.0 * math.pi * (c_try * t[uw_all] + 0.5 * r_try * (t[uw_all] ** 2))
-            sc = abs(complex(np.sum(rx_syms[uw_all] * np.conj(tx_syms[uw_all]) * np.exp(-1j * ph_try))))
-            if sc > best_score:
-                best_score = sc
-                best_cfo, best_rate = c_try, r_try
+    best_cfo, best_rate = 28_500.0, -4_200.0
+    for r_try in rate_grid:
+        d_dechirped = d_uw * np.exp(-1j * math.pi * float(r_try) * (t_uw ** 2))
+        scores = np.abs(d_dechirped @ np.exp(-1j * 2.0 * math.pi * np.outer(t_uw, cfo_grid)))
+        idx_max = int(np.argmax(scores))
+        if float(scores[idx_max]) > best_score:
+            best_score = float(scores[idx_max])
+            best_cfo, best_rate = float(cfo_grid[idx_max]), float(r_try)
+
+    # Fine 2D coherent refinement around coarse lock
+    cfo_fine = np.linspace(best_cfo - 300.0, best_cfo + 300.0, 61)
+    rate_fine = np.linspace(best_rate - 600.0, best_rate + 600.0, 25)
+    for r_try in rate_fine:
+        d_dechirped = d_uw * np.exp(-1j * math.pi * float(r_try) * (t_uw ** 2))
+        scores = np.abs(d_dechirped @ np.exp(-1j * 2.0 * math.pi * np.outer(t_uw, cfo_fine)))
+        idx_max = int(np.argmax(scores))
+        if float(scores[idx_max]) > best_score:
+            best_score = float(scores[idx_max])
+            best_cfo, best_rate = float(cfo_fine[idx_max]), float(r_try)
+
     est_cfo, est_rate = best_cfo, best_rate
 
     # Pre-compensate trajectory & run fine 2nd-order decision-directed PLL
