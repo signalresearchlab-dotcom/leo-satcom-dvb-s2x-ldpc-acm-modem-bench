@@ -145,25 +145,41 @@ def simulate_leo_dvbs2x_pass(
              + 1j * rng.normal(0.0, math.sqrt(noise_var / 2.0), n_syms))
     rx_syms = tx_syms * np.exp(1j * phase_imp) + noise
 
-    # Unambiguous pairwise pilot frequency-rate estimator (pairs at k, k+1 every 16 symbols)
-    p0 = np.arange(0, n_syms - 1, 16)
-    p1 = p0 + 1
-    d0 = rx_syms[p0] * np.conj(tx_syms[p0])
-    d1 = rx_syms[p1] * np.conj(tx_syms[p1])
-    inst_freq = np.angle(d1 * np.conj(d0)) * (fs / (2.0 * math.pi))
-    f_poly = np.polyfit(t[p0], inst_freq, deg=1)
-    est_rate = float(f_poly[0])
-    est_cfo = float(f_poly[1])
+    # Head + Tail 32-symbol Unique Word (UW) coherent de-chirp & Kay frequency-rate estimator
+    uw_head = np.arange(0, 32)
+    uw_tail = np.arange(n_syms - 32, n_syms)
+    uw_all = np.concatenate([uw_head, uw_tail])
+    d_head = rx_syms[uw_head] * np.conj(tx_syms[uw_head])
+    d_tail = rx_syms[uw_tail] * np.conj(tx_syms[uw_tail])
+
+    # Coherent Kay lag-1 frequency estimate on head UW and tail UW
+    f_head = float(np.angle(np.sum(d_head[1:] * np.conj(d_head[:-1])))) * (fs / (2.0 * math.pi))
+    f_tail = float(np.angle(np.sum(d_tail[1:] * np.conj(d_tail[:-1])))) * (fs / (2.0 * math.pi))
+    dt_span = float(t[uw_tail[16]] - t[uw_head[16]])
+    est_rate = (f_tail - f_head) / dt_span
+    est_cfo = f_head - est_rate * float(t[uw_head[16]])
+
+    # Fine 2D coherent energy refinement around (est_cfo, est_rate) using all 64 UW symbols
+    best_score = -1.0
+    best_cfo, best_rate = est_cfo, est_rate
+    for df in np.linspace(-400.0, 400.0, 41):
+        for dr in np.linspace(-1500.0, 1500.0, 31):
+            c_try, r_try = est_cfo + float(df), est_rate + float(dr)
+            ph_try = 2.0 * math.pi * (c_try * t[uw_all] + 0.5 * r_try * (t[uw_all] ** 2))
+            sc = abs(complex(np.sum(rx_syms[uw_all] * np.conj(tx_syms[uw_all]) * np.exp(-1j * ph_try))))
+            if sc > best_score:
+                best_score = sc
+                best_cfo, best_rate = c_try, r_try
+    est_cfo, est_rate = best_cfo, best_rate
 
     # Pre-compensate trajectory & run fine 2nd-order decision-directed PLL
     phase_traj = 2.0 * math.pi * (est_cfo * t + 0.5 * est_rate * (t ** 2))
     rx_derot = rx_syms * np.exp(-1j * phase_traj)
-    pilot_set = set(np.concatenate([p0, p1]).tolist())
-    # Initial phase offset from pilots
-    ph = float(np.angle(np.sum(rx_derot[p0] * np.conj(tx_syms[p0]))))
+    pilot_set = set(uw_all.tolist())
+    ph = float(np.angle(np.sum(rx_derot[uw_all] * np.conj(tx_syms[uw_all]))))
     rx_locked = np.zeros_like(rx_derot)
     freq = 0.0
-    alpha_p, beta_p = 0.03, 0.0005
+    alpha_p, beta_p = 0.02, 0.0003
     for k in range(n_syms):
         z = rx_derot[k] * np.exp(-1j * ph)
         rx_locked[k] = z
