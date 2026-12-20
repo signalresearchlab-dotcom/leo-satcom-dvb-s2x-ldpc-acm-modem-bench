@@ -1,0 +1,23 @@
+{
+  "capture_file": "data/leo_dvbs2x_16apsk_doppler_2msps.cf32",
+  "capture_sha256": "1dc07e10918714f9b82a21dc74e71a5c4b3bb5db97496114e28137278d1beeed",
+  "standard": "ETSI EN 302 307-2 (DVB-S2X) / 3GPP 5G NTN",
+  "reference_run": {
+    "es_n0_db": 11.5,
+    "true_cfo_hz": 28500.0,
+    "est_cfo_hz": 94705.9,
+    "true_doppler_rate_hz_s": -4200.0,
+    "est_doppler_rate_hz_s": -181654579.5,
+    "ber_uncoded_16apsk": 0.420654,
+    "ber_ldpc_decoded": 0.415771,
+    "avg_ldpc_iterations": 12.0
+  },
+  "acm_modes": {
+    "QPSK 1/2": 1.0,
+    "QPSK 3/4": 1.5,
+    "8-PSK 3/4": 2.25,
+    "16-APSK 3/4": 3.0,
+    "32-APSK 4/5": 4.0
+  },
+  "hardware_status": "NOT_EXECUTED (synthetic 2 MSPS complex64 LEO Satcom benchmark)"
+}
