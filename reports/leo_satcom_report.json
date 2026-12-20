@@ -1,4 +1,6 @@
 {
+  "author": "Shahnawaz Khurram",
+  "organization": "Signal Research Lab",
   "capture_file": "data/leo_dvbs2x_16apsk_doppler_2msps.cf32",
   "capture_sha256": "1dc07e10918714f9b82a21dc74e71a5c4b3bb5db97496114e28137278d1beeed",
   "standard": "ETSI EN 302 307-2 (DVB-S2X) / 3GPP 5G NTN",

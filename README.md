@@ -20,3 +20,11 @@ python3 generate_artifacts.py
 - **IQ File:** `data/leo_dvbs2x_16apsk_doppler_2msps.cf32` (`complex64`, `2 MSPS`, `1024`-symbol `16-APSK` LEO pass under `+28.5 kHz` Doppler + `-4.2 kHz/s` chirp rate)
 - **Audit Report & SHA-256:** `reports/leo_satcom_report.json`
 - **Verification Status:** `5/5 pytest` passing (`hardware_status: NOT_EXECUTED`).
+
+---
+
+## Author & License
+
+- **Author:** Shahnawaz Khurram — Principal RF & DSP Engineer
+- **Organization:** [Signal Research Lab](https://github.io)
+- **License:** MIT License (`Copyright (c) 2026 Shahnawaz Khurram — Signal Research Lab`)
